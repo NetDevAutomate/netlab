@@ -5,6 +5,18 @@ The `utils.log.error` function is the main error-reporting function (`warning` a
 
 The `doc_url` parameter points to the relevant documentation page. While you can use absolute URLs to point to non-netlab documentation, internal pointers should be relative URLs (`module/stp/`, not `https://netlab.tools/module/stp/`) and should include [an anchor](dev-documentation-url-anchor).
 
+You can also add the documentation URL to an attribute definition with the `_doc_url` key (see [](dev-valid-data-types)). The attribute validation errors include that URL; dictionary keys and list elements inherit it from their parent attribute. For example, the `_doc_url` key of the **bgp.sessions** attribute is used in errors reported for **bgp.sessions.ipv4** list elements:
+
+```
+attributes:
+  global:
+    rr_mesh: { type: bool, _doc_url: module/bgp/#bgp-advanced-node }
+    sessions:
+      ipv4: { type: list, _subtype: bgp_session_type }
+      ipv6: { type: list, _subtype: bgp_session_type }
+      _doc_url: module/bgp/#bgp-advanced-node
+```
+
 The `defaults.const.doc_url_prefix` topology default contains the _netlab_ documentation website URL (default: `https://netlab.tools/`) and can be changed by the user if they use a different website (for example, `https://ipspace.github.io/netlab/`) or an internal mirror.
 
 (dev-documentation-url-anchor)=

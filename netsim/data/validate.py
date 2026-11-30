@@ -156,10 +156,25 @@ def check_required_keys(
       log.error(
         f"Mandatory attribute '{path}.{k}' is missing",
         log.MissingValue,
-        module)
+        module,
+        doc_url=v.get('_doc_url',None))
       result = False
 
   return result
+
+"""
+inherit_doc_url -- pass the documentation URL of a dictionary/list data type to
+its elements that don't have their own documentation URL
+"""
+def inherit_doc_url(parent_type: Box, data_type: typing.Any) -> typing.Any:
+  if '_doc_url' not in parent_type or data_type is None:
+    return data_type
+
+  data_type = transform_validation_shortcuts(data_type)
+  if '_doc_url' in data_type:
+    return data_type
+
+  return get_box(data_type) + { '_doc_url': parent_type._doc_url }
 
 """
 validate_dictionary -- recursively validate a dictionary
@@ -227,7 +242,7 @@ def validate_dictionary(
         OK = validate_item(                       # ... call the simpler item validation routine
           parent=data,
           key=k,
-          data_type=subtype,
+          data_type=inherit_doc_url(data_type,subtype),
           parent_path=parent_path,
           data_name=data_name,
           module=module,
@@ -264,13 +279,14 @@ def validate_dictionary(
         category=log.IncorrectAttr,
         module=module,
         hint=key_type.get('_err_hint',None) if is_error else None,
-        more_hints=key_type.get('_err_msg',None) if is_error else None)
+        more_hints=key_type.get('_err_msg',None) if is_error else None,
+        doc_url=data_type.get('_doc_url',None))
       return_value = False
     else:                                         # For valid elements, validate them
       validate_item(
         parent=data,
         key=k,
-        data_type=key_type,
+        data_type=inherit_doc_url(data_type,key_type),
         parent_path=parent_path,
         data_name=data_name,
         module=module,
@@ -329,7 +345,7 @@ def validate_list(
       OK = validate_item(                       # ... call the simpler item validation routine
         parent=None,
         key=value,
-        data_type=data_type._subtype,
+        data_type=inherit_doc_url(data_type,data_type._subtype),
         parent_path=f'{parent_path}[{idx+1}]',
         data_name=data_name,
         module=module,
@@ -538,7 +554,7 @@ def transform_value_to_dict(data: typing.Any, mapping: typing.Any) -> typing.Any
   except Exception:
     return result                                 # If the f-string result doesn't parse, return it as string
 
-PASS_ATTRIBUTES: typing.Final[list] = ['_hint','_help']
+PASS_ATTRIBUTES: typing.Final[list] = ['_hint','_help','_doc_url']
 
 def get_validation_attr(data_type: typing.Union[dict,Box]) -> dict:
   """
@@ -608,7 +624,8 @@ def validate_item(
           f"Attribute '{key}' used in {parent_path} requires module {m} "+\
           f"which is not enabled in {module_source.replace('(R)','')}",
           log.IncorrectAttr,
-          module)
+          module,
+          doc_url=data_type.get('_doc_url',None))
         
     if rq_fail:                                                       # Attribute failed a dependency test, get out of here
       return False
